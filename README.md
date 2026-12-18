@@ -2,6 +2,8 @@
 
 An interactive, real-time 3D portrait of **Mottle**, a blue heeler × border collie, built with Three.js. She stands at the yards at last light in Hall's Gap, Victoria — blue-roan coat, heeler tan points, collie blaze, bib, socks and tail tip, one ice-blue eye and one amber. Orbit the camera, watch her track your cursor, and ask her to speak, sit, spin or lean into a pat.
 
+https://heelerbench.dotdoing.com
+
 ## Run it
 
 The built site is fully static. To preview the committed build, serve this folder with any static server:
