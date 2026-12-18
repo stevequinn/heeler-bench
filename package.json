@@ -1,0 +1,21 @@
+{
+  "name": "mottle-blue-heeler",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mottle — an interactive 3D blue heeler × border collie portrait built with Three.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:dist": "node scripts/stage-dist.mjs",
+    "deploy": "node scripts/stage-dist.mjs && wrangler deploy",
+    "dev": "node scripts/dev.mjs",
+    "start": "HOST=0.0.0.0 PORT=8080 node scripts/dev.mjs --no-watch"
+  },
+  "dependencies": {
+    "isosurface": "^1.0.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "wrangler": "^4.175.0"
+  }
+}

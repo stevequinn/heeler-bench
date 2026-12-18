@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10131c">
+  <title>Mottle — Blue Heeler × Border Collie</title>
+  <meta name="description" content="An interactive 3D portrait of Mottle, a blue heeler × border collie, built in real time with Three.js.">
+  <link rel="preload" href="assets/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="is-loading">
+  <a class="skip-link" href="#main-actions">Skip to controls</a>
+
+  <div id="stage" aria-hidden="true">
+    <canvas id="scene"></canvas>
+  </div>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="masthead">
+    <a class="brand" href="./" aria-label="Mottle, field study number seven">
+      <span class="brand-mark" aria-hidden="true">M</span>
+      <span class="brand-text">
+        <span class="brand-name">Mottle</span>
+        <span class="brand-sub">Field study Nº 07</span>
+      </span>
+    </a>
+
+    <div class="masthead-tools">
+      <button class="icon-btn" id="sound-toggle" type="button" aria-pressed="false" aria-label="Turn sound on" title="Sound off">
+        <svg class="icon icon-sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="m17 9 4 6M21 9l-4 6"/></svg>
+        <svg class="icon icon-sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+      </button>
+      <button class="text-btn" id="notes-open" type="button" aria-haspopup="dialog" aria-controls="notes" aria-expanded="false">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10.6 5.2 8.6 4.6 6 4.8v13c2.6-.2 4.6.4 6 1.7 1.4-1.3 3.4-1.9 6-1.7v-13c-2.6-.2-4.6.4-6 1.7Z"/><path d="M12 6.5V19.5"/></svg>
+        <span>Field notes</span>
+      </button>
+      <button class="icon-btn" id="reset-view" type="button" aria-label="Reset camera" title="Reset view">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="overlay">
+    <section class="hero" aria-labelledby="hero-title">
+      <h1 id="hero-title">Mottle</h1>
+      <p class="hero-breed">Blue heeler × border collie</p>
+      <p class="hero-copy">A working cross from the Victorian high country. Roan coat, collie trim, heeler points. The work ethic outlasts the light.</p>
+      <p class="reaction" id="reaction" role="status" aria-live="polite"></p>
+      <p class="hero-meta"><span class="meta-mark" aria-hidden="true"></span>Hall's Gap · Victoria · 5:42 pm</p>
+    </section>
+
+    <div class="dock" id="main-actions" role="group" aria-label="Ask Mottle to react">
+      <button class="dock-btn" type="button" data-action="speak" aria-keyshortcuts="1">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+        <span>Speak</span><kbd>1</kbd>
+      </button>
+      <button class="dock-btn" type="button" data-action="sit" aria-pressed="false" aria-keyshortcuts="2">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.9" cy="5.7" r="2.1"/><path d="M8.3 3.7 9.3 1.9l1 2.4"/><path d="M10 6.6c2.1.7 3.7 2.3 5 4.1 1.2 1.6 2.4 2.8 2.4 4.9 0 1.6-.9 2.7-2.4 2.7h-2.4"/><path d="M11.3 8.7c-.5 3.2-.7 6.3-.7 9.6h2.3"/><path d="M17.4 18.3c1.1.3 2.2.2 3-.2"/></svg>
+        <span>Sit</span><kbd>2</kbd>
+      </button>
+      <button class="dock-btn" type="button" data-action="spin" aria-keyshortcuts="3">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/><path d="M12 8.5v3.7l2.4 1.6"/></svg>
+        <span>Spin</span><kbd>3</kbd>
+      </button>
+      <button class="dock-btn" type="button" data-action="pet" aria-keyshortcuts="4">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 11.5V6.8a1.7 1.7 0 0 1 3.4 0v4.1-1.9a1.7 1.7 0 0 1 3.4 0v2.4-1a1.6 1.6 0 0 1 3.2 0v4.1c0 3.2-2.2 5.5-5.6 5.5-2.4 0-4-1-5.4-2.8L4.8 14a1.7 1.7 0 0 1 2.5-2.3l1.2 1.3"/></svg>
+        <span>Pet</span><kbd>4</kbd>
+      </button>
+    </div>
+
+    <p class="hint" aria-hidden="true">Drag to orbit <span>·</span> Scroll to zoom <span>·</span> Click Mottle to say hello</p>
+  </main>
+
+  <aside class="notes" id="notes" role="dialog" aria-modal="true" aria-labelledby="notes-title" aria-hidden="true">
+    <div class="notes-scrim" data-close-notes></div>
+    <div class="notes-panel" role="document">
+      <header class="notes-head">
+        <div>
+          <h2 id="notes-title">A working cross</h2>
+          <p class="notes-sub"><span class="meta-mark" aria-hidden="true"></span>Field notes · Nº 07 · Hall's Gap</p>
+        </div>
+        <button class="icon-btn notes-close" type="button" data-close-notes aria-label="Close field notes">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+
+      <div class="notes-body">
+        <p class="notes-lede">Mottle is named for the mottled roan of her coat. She works the hill paddocks above Hall's Gap and sleeps on the back seat of the ute.</p>
+        <p>The heeler side shows in the broad skull, strong jaw and the habit of moving stock from behind. The collie side gives her the longer muzzle, white collar and a softer eye. She casts wide, holds a mob with a stare, and will not be hurried.</p>
+
+        <dl class="vitals">
+          <div><dt>Age</dt><dd>9 years</dd></div>
+          <div><dt>Weight</dt><dd>21.5 kg</dd></div>
+          <div><dt>Height</dt><dd>51 cm</dd></div>
+          <div><dt>Coat</dt><dd>Double, medium</dd></div>
+          <div><dt>Ears</dt><dd>Semi-prick</dd></div>
+          <div><dt>Eyes</dt><dd>Blue / amber</dd></div>
+        </dl>
+
+        <h3>Coat legend</h3>
+        <ul class="swatches">
+          <li><span class="swatch" style="--swatch:#4a6076" aria-hidden="true"></span><span><strong>Blue roan</strong><em>Slate base, black and silver ticking</em></span></li>
+          <li><span class="swatch" style="--swatch:#d4cfc4" aria-hidden="true"></span><span><strong>Collie white</strong><em>Blaze, bib, socks, tail tip</em></span></li>
+          <li><span class="swatch" style="--swatch:#b07846" aria-hidden="true"></span><span><strong>Heeler tan</strong><em>Brows, cheeks, hocks</em></span></li>
+          <li><span class="swatch" style="--swatch:#19222c" aria-hidden="true"></span><span><strong>Charcoal</strong><em>Crown cap and ear leather</em></span></li>
+        </ul>
+
+        <h3>Marks</h3>
+        <ul class="marks">
+          <li>Narrow white blaze from muzzle to crown</li>
+          <li>Full white bib and four white socks</li>
+          <li>Tan brow points and muted cheek wash</li>
+          <li>White-tipped plume carried low</li>
+        </ul>
+
+        <p class="notes-fine">This is a code-built portrait: every hair, marking, timber post and mote of dust is generated at runtime. No photographs or scanned assets were used.</p>
+      </div>
+    </div>
+  </aside>
+
+  <div class="loader" id="loader" role="status" aria-live="polite">
+    <div class="loader-frame">
+      <p class="loader-name">Mottle</p>
+      <div class="loader-track"><span id="loader-fill"></span></div>
+      <p class="loader-status" id="loader-status">Waking up</p>
+      <p class="loader-place">Field study Nº 07 · Hall's Gap, Victoria</p>
+    </div>
+  </div>
+
+  <script src="bundle.js"></script>
+</body>
+</html>
