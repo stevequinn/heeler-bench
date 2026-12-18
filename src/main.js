@@ -71,6 +71,13 @@ function say(text, hold = 3400) {
 /* ------------------------------------------------------------------ */
 
 let petJingled = false;
+let fartCaptionIndex = 0;
+const fartCaptions = [
+  'A quiet toot drifts into the dusk. She blames the lamb chops.',
+  'Pffft. She checks behind her with total innocence.',
+  'A suspicious cloud rises from the haunches. Nobody moves.',
+  'High-country breeze. Definitely not Mottle.',
+];
 
 function onDogEvent(e) {
   if (!ready) return;
@@ -112,6 +119,11 @@ function onDogEvent(e) {
       say('A sharp sneeze. Nose boops are serious business.');
       audio.sneeze();
       break;
+    case 'fart':
+      say(fartCaptions[fartCaptionIndex % fartCaptions.length], 3800);
+      fartCaptionIndex += 1;
+      audio.fart();
+      break;
     default:
       break;
   }
@@ -147,6 +159,8 @@ function doAction(action) {
     dog.spin();
   } else if (action === 'pet') {
     dog.pet();
+  } else if (action === 'fart') {
+    dog.fart();
   }
   pulseButton(action);
 }
@@ -538,6 +552,7 @@ window.addEventListener('keydown', (e) => {
   else if (key === '2') doAction('sit');
   else if (key === '3') doAction('spin');
   else if (key === '4') doAction('pet');
+  else if (key === '5') doAction('fart');
   else if (key === 'r' || key === 'R') resetView();
   else if (key === 'n' || key === 'N') openNotes();
   else if (key === 'm' || key === 'M') toggleSound();
@@ -699,6 +714,7 @@ async function boot() {
     });
 
     scene.add(dog.root);
+    scene.add(dog.effects);
     buildHitProxies(dog.root);
 
     setProgress(96, 'Shaking off the dust');

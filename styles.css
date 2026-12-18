@@ -437,9 +437,9 @@ body.is-ready .overlay {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   height: 44px;
-  padding: 0 16px;
+  padding: 0 13px;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -529,9 +529,9 @@ body.is-ready .overlay {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 8.5px;
   text-transform: uppercase;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.12em;
   color: rgba(242, 232, 216, 0.88);
   white-space: nowrap;
 }
@@ -901,7 +901,7 @@ button:focus:not(:focus-visible) {
 /*  Responsive                                                        */
 /* ------------------------------------------------------------------ */
 
-@media (max-width: 1120px) {
+@media (max-width: 1340px) {
   .hint {
     display: none;
   }
@@ -983,7 +983,7 @@ button:focus:not(:focus-visible) {
     bottom: calc(14px + env(safe-area-inset-bottom));
     transform: none;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     border-radius: 22px;
     padding: 5px;
   }

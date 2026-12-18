@@ -165,6 +165,8 @@ export async function createDog({ onProgress = () => {}, onEvent = () => {} } = 
   root.name = 'Mottle';
   // stockier working-dog proportions: broader, a touch lower to the ground
   root.scale.set(1.045, 0.94, 1.0);
+  const effects = new THREE.Group();
+  effects.name = 'MottleEffects';
   const clickTargets = [];
   const disposables = [];
   let tongue = null;
@@ -976,6 +978,154 @@ export async function createDog({ onProgress = () => {}, onEvent = () => {} } = 
   }
 
   /* ------------------------------------------------------------------ */
+  /*  Rear smoke-puff emitter (world-space cloud sprites)                */
+  /* ------------------------------------------------------------------ */
+
+  const fartOrigin = new THREE.Object3D();
+  fartOrigin.name = 'fartOrigin';
+  fartOrigin.position.fromArray(sub([0, 0.525, -0.485], PIV.body));
+  body.add(fartOrigin);
+
+  function makeSmokePuffTexture() {
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const blobs = [
+      [64, 64, 34, 0.44],
+      [45, 57, 25, 0.34],
+      [83, 60, 24, 0.34],
+      [56, 44, 22, 0.3],
+      [73, 79, 23, 0.3],
+      [42, 74, 18, 0.24],
+      [85, 74, 18, 0.22],
+      [64, 52, 16, 0.26],
+    ];
+    for (const [cx, cy, r, a] of blobs) {
+      const g = ctx.createRadialGradient(cx, cy, r * 0.12, cx, cy, r);
+      g.addColorStop(0, `rgba(255, 255, 250, ${a})`);
+      g.addColorStop(0.55, `rgba(232, 242, 206, ${a * 0.55})`);
+      g.addColorStop(1, 'rgba(195, 212, 162, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    disposables.push(tex);
+    return tex;
+  }
+
+  const smokeTex = makeSmokePuffTexture();
+  const smokePalette = [0xc2d484, 0xadc272, 0xd9dec0, 0x9ab068, 0xc9d496];
+  const smokePool = [];
+  for (let i = 0; i < 48; i++) {
+    const mat = new THREE.SpriteMaterial({
+      map: smokeTex,
+      color: smokePalette[i % smokePalette.length],
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.visible = false;
+    sprite.renderOrder = 4;
+    effects.add(sprite);
+    smokePool.push({
+      sprite,
+      mat,
+      active: false,
+      age: 0,
+      life: 1,
+      pos: new THREE.Vector3(),
+      vel: new THREE.Vector3(),
+      startScale: 0.06,
+      endScale: 0.3,
+      peakOpacity: 0.72,
+      rot: 0,
+      rotSpeed: 0,
+    });
+  }
+  let smokeCursor = 0;
+  const _vOrigin = new THREE.Vector3();
+  const _vRear = new THREE.Vector3();
+  const _qBody = new THREE.Quaternion();
+
+  function spawnFartPuffs(count, power = 1) {
+    root.updateMatrixWorld(true);
+    fartOrigin.getWorldPosition(_vOrigin);
+    body.getWorldQuaternion(_qBody);
+    _vRear.set(0, 0.08, -1).applyQuaternion(_qBody).normalize();
+    // Keep puffs cleanly above the ground even when sitting
+    _vOrigin.y = Math.max(_vOrigin.y, 0.14);
+
+    for (let i = 0; i < count; i++) {
+      const p = smokePool[smokeCursor];
+      smokeCursor = (smokeCursor + 1) % smokePool.length;
+      p.active = true;
+      p.age = 0;
+      p.life = 1.55 + Math.random() * 0.85;
+      p.pos.copy(_vOrigin);
+      p.pos.x += (Math.random() - 0.5) * 0.05;
+      p.pos.y += (Math.random() - 0.4) * 0.04;
+      p.pos.z += (Math.random() - 0.5) * 0.04;
+
+      const speed = (0.72 + Math.random() * 0.65) * power;
+      p.vel.copy(_vRear).multiplyScalar(speed);
+      p.vel.x += (Math.random() - 0.45) * 0.42 * power;
+      p.vel.y += (0.08 + Math.random() * 0.26) * power;
+      p.vel.z += (Math.random() - 0.5) * 0.2 * power;
+
+      p.startScale = 0.05 + Math.random() * 0.04;
+      p.endScale = (0.24 + Math.random() * 0.22) * (0.85 + 0.25 * power);
+      p.peakOpacity = 0.36 + Math.random() * 0.18;
+      p.rot = Math.random() * Math.PI * 2;
+      p.rotSpeed = (Math.random() - 0.5) * 1.1;
+
+      p.mat.color.setHex(smokePalette[Math.floor(Math.random() * smokePalette.length)]);
+      p.mat.rotation = p.rot;
+      p.mat.opacity = 0;
+      p.sprite.position.copy(p.pos);
+      p.sprite.scale.setScalar(p.startScale);
+      p.sprite.visible = true;
+    }
+  }
+
+  function updateSmokePuffs(dt, time) {
+    const drag = Math.exp(-3.1 * dt);
+    for (let i = 0; i < smokePool.length; i++) {
+      const p = smokePool[i];
+      if (!p.active) continue;
+      p.age += dt;
+      if (p.age >= p.life) {
+        p.active = false;
+        p.sprite.visible = false;
+        continue;
+      }
+      const u = p.age / p.life;
+      p.vel.multiplyScalar(drag);
+      // Warm buoyant drift upward + gentle twilight breeze
+      p.pos.x += (p.vel.x + Math.sin(time * 1.3 + i) * 0.03) * dt;
+      p.pos.y += (p.vel.y + 0.16 + 0.06 * u) * dt;
+      p.pos.z += (p.vel.z - 0.05) * dt;
+      if (p.pos.y < 0.08) p.pos.y = 0.08;
+
+      const easeOut = 1 - Math.pow(1 - u, 2.2);
+      const scale = mix(p.startScale, p.endScale, easeOut);
+      const fadeIn = smoothstep(0, 0.08, u);
+      const fadeOut = 1 - smoothstep(0.28, 1.0, u);
+      p.rot += p.rotSpeed * dt;
+
+      p.sprite.position.copy(p.pos);
+      p.sprite.scale.setScalar(scale);
+      p.mat.rotation = p.rot;
+      p.mat.opacity = p.peakOpacity * fadeIn * fadeOut;
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
   /*  Animation state                                                    */
   /* ------------------------------------------------------------------ */
 
@@ -993,6 +1143,7 @@ export async function createDog({ onProgress = () => {}, onEvent = () => {} } = 
   let speakT = -1, spoke1 = false, spoke2 = false;
   let petT = -1, petDur = 2.5, petHeartT = 0;
   let boopT = -1, booped = false;
+  let fartT = -1, fartDur = 1.75, fartStage = 0;
   let happy = 0;
   let lookYaw = 0, lookPitch = 0, lookTargetYaw = 0, lookTargetPitch = 0, pointerActive = false;
   let blinkT = 0, blinking = false, nextBlink = 1.8, blinkClose = 0;
@@ -1001,7 +1152,7 @@ export async function createDog({ onProgress = () => {}, onEvent = () => {} } = 
   let lastPetAmt = 0;
 
   const api = {
-    root, fur,
+    root, effects, fur,
     clickTargets,
     baseYaw,
     setPointer(nx, ny, active) {
@@ -1037,6 +1188,9 @@ export async function createDog({ onProgress = () => {}, onEvent = () => {} } = 
     boop() {
       boopT = 0; booped = false; happy = 1;
     },
+    fart() {
+      fartT = 0; fartStage = 0;
+    },
     getState() {
       return {
         sitting: sitTarget > 0.5,
@@ -1044,6 +1198,7 @@ export async function createDog({ onProgress = () => {}, onEvent = () => {} } = 
         speaking: speakT >= 0,
         spinning: spinT >= 0 || pendingSpin,
         petting: petT >= 0,
+        farting: fartT >= 0,
         happy,
       };
     },
@@ -1124,6 +1279,30 @@ export async function createDog({ onProgress = () => {}, onEvent = () => {} } = 
       if (p >= 1) boopT = -1;
     }
 
+    let fartLift = 0, fartJolt = 0, fartLookBack = 0, fartSheepish = 0;
+    if (fartT >= 0) {
+      fartT += dt;
+      fartLift = pulse(fartT, 0.0, 0.42, 0.14);
+      fartJolt = pulse(fartT, 0.05, 0.34, 0.15);
+      fartSheepish = pulse(fartT, 0.1, 0.72, 0.28);
+      fartLookBack = smoothstep(0.32, 0.62, fartT) * (1 - smoothstep(1.22, fartDur, fartT));
+      if (fartStage === 0 && fartT >= 0.06) {
+        fartStage = 1;
+        onEvent({ type: 'fart' });
+        spawnFartPuffs(13, 1.08);
+      } else if (fartStage === 1 && fartT >= 0.16) {
+        fartStage = 2;
+        spawnFartPuffs(8, 0.85);
+      } else if (fartStage === 2 && fartT >= 0.28) {
+        fartStage = 3;
+        spawnFartPuffs(5, 0.62);
+      }
+      if (fartT >= fartDur) {
+        fartT = -1;
+        happy = Math.max(happy, 0.45);
+      }
+    }
+
     happy = Math.max(0, happy - dt * 0.75);
 
     // --- idle life ---
@@ -1163,14 +1342,14 @@ export async function createDog({ onProgress = () => {}, onEvent = () => {} } = 
     }
 
     // --- root, body ---
-    const rootY = -SIT.drop * s + spinHop + barkBounce * 0.012 + petAmt * 0.004 + (breath - 0.5) * 0.0025;
+    const rootY = -SIT.drop * s + spinHop + barkBounce * 0.012 + petAmt * 0.004 + fartJolt * 0.009 + (breath - 0.5) * 0.0025;
     root.position.set(0, rootY, SIT.shiftZ * s);
     root.rotation.y = baseYaw + spinAngle;
     // slight roll during a happy wiggle
     root.rotation.z = Math.sin(wagPhase * 0.5) * 0.018 * Math.max(happy, petAmt);
 
-    body.rotation.x = -SIT.body * s - 0.035 * spinHop / 0.09 * (spinT >= 0 ? 1 : 0) + petAmt * 0.02 - boopRecoil * 0.35;
-    body.rotation.z = Math.sin(time * 1.65 + 0.4) * 0.004 + petAmt * Math.sin(time * 19.0) * 0.014;
+    body.rotation.x = -SIT.body * s - 0.035 * spinHop / 0.09 * (spinT >= 0 ? 1 : 0) + petAmt * 0.02 - boopRecoil * 0.35 + fartJolt * 0.055;
+    body.rotation.z = Math.sin(time * 1.65 + 0.4) * 0.004 + petAmt * Math.sin(time * 19.0) * 0.014 - fartJolt * 0.025;
     body.position.z = PIV.body[2] + 0; // fixed
     torso.children[0].scale.set(1 + 0.012 * (breath - 0.5), 1 + 0.018 * (breath - 0.5), 1 + 0.01 * (breath - 0.5));
 
@@ -1199,15 +1378,15 @@ export async function createDog({ onProgress = () => {}, onEvent = () => {} } = 
     }
 
     // --- neck & head ---
-    const headRoll = -0.035 + lookYaw * 0.07 - 0.3 * petAmt + 0.09 * boopAmt / 0.22 * 0.25 + twL * 0.018;
+    const headRoll = -0.035 + lookYaw * 0.07 - 0.3 * petAmt + 0.09 * boopAmt / 0.22 * 0.25 + twL * 0.018 + 0.18 * fartLookBack;
     neck.rotation.set(
-      0.4 * s + 0.1 * lookPitch - 0.09 * barkLift - 0.05 * petAmt - 0.12 * boopRecoil + 0.025 * spinP * (spinT >= 0 ? 1 : 0),
-      lookYaw * 0.28 + 0.05 * petAmt - 0.25 * spinAngle / (Math.PI * 2) * 0.0,
-      -0.035 * petAmt
+      0.4 * s + 0.1 * lookPitch - 0.09 * barkLift - 0.05 * petAmt - 0.12 * boopRecoil + 0.025 * spinP * (spinT >= 0 ? 1 : 0) + 0.12 * fartLookBack,
+      lookYaw * 0.28 + 0.05 * petAmt + 0.42 * fartLookBack,
+      -0.035 * petAmt - 0.06 * fartLookBack
     );
     head.rotation.set(
-      0.13 * s + 0.3 * lookPitch - 0.13 * barkLift + 0.05 * petAmt - 0.24 * boopRecoil / 0.16 * 0.8,
-      lookYaw * 0.45 + 0.11 * petAmt + 0.04 * boopAmt / 0.22,
+      0.13 * s + 0.3 * lookPitch - 0.13 * barkLift + 0.05 * petAmt - 0.24 * boopRecoil / 0.16 * 0.8 + 0.14 * fartLookBack - 0.05 * fartJolt,
+      lookYaw * 0.45 + 0.11 * petAmt + 0.04 * boopAmt / 0.22 + 0.58 * fartLookBack,
       headRoll
     );
     // sniff / head bob idle
@@ -1215,8 +1394,8 @@ export async function createDog({ onProgress = () => {}, onEvent = () => {} } = 
     head.position.y = sub(PIV.head, PIV.neck)[1] + (breath - 0.5) * 0.002;
 
     // --- ears ---
-    const alert = clamp(barkLift * 0.85 + boopAmt * 2.2 + spinHop * 2.0, 0, 1);
-    const relax = petAmt;
+    const alert = clamp(barkLift * 0.85 + boopAmt * 2.2 + spinHop * 2.0 + fartLookBack * 0.35, 0, 1);
+    const relax = clamp(petAmt + fartSheepish * 0.85, 0, 1);
     for (const tag of ['L', 'R']) {
       const ear = ears[tag];
       const rr = restEar[tag];
@@ -1234,8 +1413,8 @@ export async function createDog({ onProgress = () => {}, onEvent = () => {} } = 
     for (const tag of ['L', 'R']) {
       const e = eyes[tag];
       const side = e.side;
-      let aimYaw = lookYaw * 0.42 + 0.06 * petAmt * side + 0.02 * Math.sin(time * 0.9 + side);
-      let aimPitch = lookPitch * 0.5 - 0.03 * barkLift + 0.02 * Math.sin(time * 0.6 + side * 2);
+      let aimYaw = lookYaw * 0.42 + 0.06 * petAmt * side + 0.02 * Math.sin(time * 0.9 + side) + 0.26 * fartLookBack;
+      let aimPitch = lookPitch * 0.5 - 0.03 * barkLift + 0.02 * Math.sin(time * 0.6 + side * 2) + 0.08 * fartLookBack;
       if (spinT >= 0) aimYaw += 0.1;
       e.aim.rotation.set(clamp(aimPitch, -0.28, 0.24), clamp(aimYaw, -0.3, 0.3), 0);
       e.upperLid.rotation.x = lidAmount * 0.5;
@@ -1273,10 +1452,16 @@ export async function createDog({ onProgress = () => {}, onEvent = () => {} } = 
         xRot += -0.16 * flare * (i < 2 ? 1.2 : 0.5);
         yRot += 0.16 * flare * (i < 2 ? 1 : 0.45);
       }
+      // fart: tail flicks up out of the way to let the puff out
+      if (fartLift > 0) {
+        xRot += -0.34 * fartLift * (i === 0 ? 1.5 : i === 1 ? 0.95 : 0.35);
+      }
       // lap of the ground when sitting
       yRot += SIT.tailYaw[i] * s;
       tailSegs[i].rotation.set(xRot, yRot, 0);
     }
+
+    updateSmokePuffs(dt, time);
 
     // --- tag pendulum ---
     if (tagPivot) {
